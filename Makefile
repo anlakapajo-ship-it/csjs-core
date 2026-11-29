@@ -1,4 +1,4 @@
-.PHONY: assets client server server-run
+.PHONY: assets client server server-run native native-run
 
 MAP ?= de_dust2
 GAME_DATA := $(CURDIR)/website/public/game-data
@@ -22,3 +22,10 @@ server-run:
 	docker run "$$@" --rm -it --platform linux/amd64 -p 127.0.0.1:27016:27016/tcp -p 127.0.0.1:27015:27015/udp \
 		--mount "type=bind,src=$(GAME_DATA),dst=/data,readonly" csjs-public-server \
 		+hostname CSJS +maxplayers 16 +map "$(MAP)"
+
+native:
+	./scripts/build-native.sh
+
+native-run:
+	@test -n "$(STEAM_HALF_LIFE)" || (echo "Set STEAM_HALF_LIFE to your Half-Life directory." && exit 1)
+	./scripts/run-native.sh "$(STEAM_HALF_LIFE)" play "$(MAP)"

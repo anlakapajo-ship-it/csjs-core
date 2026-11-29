@@ -51,8 +51,9 @@ foreach ($tool in 'python', 'cmake', 'cl') {
     }
 }
 
-if ($env:VSCMD_ARG_TGT_ARCH -ne 'x86') {
-    Fail "MSVC is not targeting x86 (VSCMD_ARG_TGT_ARCH='$($env:VSCMD_ARG_TGT_ARCH)'). Open the 'x86 Native Tools Command Prompt for VS' and run powershell from there."
+$clBanner = (cmd /c 'cl 2>&1' | Out-String)
+if ($clBanner -notmatch 'for x86') {
+    Fail "MSVC is not targeting x86. Open the 'x86 Native Tools Command Prompt for VS' and run powershell from there."
 }
 
 $Sdl2Path = (Resolve-Path -LiteralPath $Sdl2Path).Path
@@ -84,10 +85,17 @@ if (-not (Test-Path -LiteralPath (Join-Path $Out 'SDL2.dll'))) {
 
 Write-Host '== Counter-Strike 1.6 client, menu and game library (32-bit) =='
 $Cs16Build = Join-Path $Build 'cs16'
-Invoke-Native 'cmake' @(
-    '-S', $Cs16Src, '-B', $Cs16Build, '-A', 'Win32',
+# Ninja with cl under the x86 environment is what the upstream CI uses; without
+# Ninja, the Visual Studio generator targeting Win32 does the same job.
+if (Get-Command ninja -ErrorAction SilentlyContinue) {
+    $generatorArgs = @('-G', 'Ninja', '-DCMAKE_C_COMPILER=cl', '-DCMAKE_CXX_COMPILER=cl', '-DCMAKE_BUILD_TYPE=Release')
+}
+else {
+    $generatorArgs = @('-A', 'Win32')
+}
+Invoke-Native 'cmake' (@('-S', $Cs16Src, '-B', $Cs16Build) + $generatorArgs + @(
     '-DBUILD_CLIENT=ON', '-DBUILD_MAINUI=ON', '-DBUILD_SERVER=ON', "-DBUILD_BOTS=$Bots"
-)
+))
 Invoke-Native 'cmake' @('--build', $Cs16Build, '--config', 'Release', '--parallel', "$Jobs")
 Invoke-Native 'cmake' @('--install', $Cs16Build, '--config', 'Release', '--prefix', $Out)
 

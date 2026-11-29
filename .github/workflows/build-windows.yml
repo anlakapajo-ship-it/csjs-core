@@ -1,0 +1,45 @@
+name: Build Windows game
+
+# Builds the native 32-bit Windows version on GitHub's servers and publishes it
+# as a downloadable zip. Start it from the Actions tab with "Run workflow".
+on:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    name: Windows (x86)
+    runs-on: windows-latest
+    env:
+      SDL_VERSION: 2.32.10
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v5
+
+      - name: Setup Visual Studio (x86)
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+
+      - name: Download SDL2
+        shell: pwsh
+        run: |
+          $url = "https://github.com/libsdl-org/SDL/releases/download/release-$env:SDL_VERSION/SDL2-devel-$env:SDL_VERSION-VC.zip"
+          Invoke-WebRequest -Uri $url -OutFile SDL2.zip
+          Expand-Archive -Path SDL2.zip -DestinationPath sdl2-extract
+          Move-Item "sdl2-extract/SDL2-$env:SDL_VERSION" SDL2_VC
+
+      - name: Build engine, client and game library
+        shell: pwsh
+        run: ./scripts/build-native.ps1 -Sdl2Path "$PWD/SDL2_VC"
+
+      - name: Package
+        shell: pwsh
+        run: |
+          Copy-Item scripts/windows/PLAY.bat game/dist/native/PLAY.bat
+          Compress-Archive -Path game/dist/native/* -DestinationPath CSJS-Windows-x86.zip
+
+      - name: Upload zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: CSJS-Windows-x86
+          path: CSJS-Windows-x86.zip
